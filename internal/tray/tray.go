@@ -1,7 +1,7 @@
 package tray
 
 const (
-	TooltipTitle = "GenAI → OpenAI Proxy"
+	TooltipTitle = "API Bridge"
 )
 
 // Callbacks connects system tray menu actions back to the desktop application.

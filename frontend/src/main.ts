@@ -1,4 +1,5 @@
 import "./style.css";
+import { setupGuide } from "./guide";
 import { api, copyToClipboard, formatError, isWailsEnv, onWailsEvent } from "./api";
 import type { CCSwitchInfo, Config, RequestLog, Stats, TestResult, ViewId } from "./types";
 
@@ -7,8 +8,9 @@ const MAX_LOGS = 200;
 const VIEW_META: Record<ViewId, { label: string; index: number }> = {
   dashboard: { label: "Dashboard", index: 0 },
   settings: { label: "Settings", index: 1 },
-  ccswitch: { label: "CC Switch & Tester", index: 2 },
+  ccswitch: { label: "Connections & Tester", index: 2 },
   logs: { label: "Live Request Log", index: 3 },
+  guide: { label: "Setup Guide", index: 4 },
 };
 
 interface AppState {
@@ -48,12 +50,16 @@ const state: AppState = {
     proxyApiKey: "",
     autoStart: false,
     minimizeToTray: true,
+    effortAliasesEnabled: false,
+    effortAliasModels: [],
   },
   ccSwitch: {
     protocol: "Gemini Native (genai)",
     baseUrl: "http://127.0.0.1:8318",
     apiKey: "local-proxy",
     models: [],
+    effortAliases: [],
+    gatewayJson: "",
   },
   logs: [],
   freshLogId: null,
@@ -69,6 +75,17 @@ const state: AppState = {
 };
 
 const copyTimers = new WeakMap<HTMLButtonElement, number>();
+let logRenderPending = false;
+
+// Coalesce bursts of completed requests into a single visible-table update.
+function scheduleLogRender(): void {
+  if (logRenderPending) return;
+  logRenderPending = true;
+  window.requestAnimationFrame(() => {
+    logRenderPending = false;
+    renderLogs();
+  });
+}
 
 function escapeHtml(value: string): string {
   return value
@@ -173,15 +190,12 @@ function renderShell(): void {
         <div class="brand">
           <div class="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
-              <path d="M12 12l8-4.5" />
-              <path d="M12 12v9" />
-              <path d="M12 12L4 7.5" />
+              <path d="M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4" />
             </svg>
           </div>
           <div class="brand-text">
-            <div class="brand-title">GenAI Proxy</div>
-            <div class="brand-subtitle">OpenAI Translator</div>
+            <div class="brand-title">API Bridge</div>
+            <div class="brand-subtitle">Local protocol proxy</div>
           </div>
         </div>
 
@@ -214,7 +228,7 @@ function renderShell(): void {
               <path d="M15 15l6 6" />
               <path d="M4 4l5 5" />
             </svg>
-            <span>CC Switch</span>
+            <span>Connections</span>
             <span class="nav-right"><span class="kbd">^3</span></span>
           </button>
           <button class="nav-btn" data-view="logs" type="button">
@@ -228,6 +242,10 @@ function renderShell(): void {
               <span class="nav-badge" id="nav-log-count">0</span>
               <span class="kbd">^4</span>
             </span>
+          </button>
+          <button class="nav-btn" data-view="guide" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v15" /></svg>
+            <span>Setup Guide</span><span class="nav-right"><span class="kbd">^5</span></span>
           </button>
         </nav>
 
@@ -245,7 +263,7 @@ function renderShell(): void {
       <div class="workspace">
         <header class="topbar">
           <div class="topbar-left">
-            <span class="topbar-crumb-root">GenAI Proxy</span>
+            <span class="topbar-crumb-root">API Bridge</span>
             <span class="topbar-crumb-sep">/</span>
             <span class="topbar-crumb-current" id="topbar-view-name">Dashboard</span>
           </div>
@@ -382,9 +400,25 @@ function renderShell(): void {
                   </div>
                   <span class="field-hint">Optional key required via x-goog-api-key, ?key=, or Bearer</span>
                 </div>
+
+                <div class="field full">
+                  <label for="cfg-effort-models">Reasoning Effort Aliases — Model IDs (Optional)</label>
+                  <textarea id="cfg-effort-models" class="input" rows="3" placeholder="Original upstream model IDs, one per line"></textarea>
+                  <span class="field-hint">Original upstream IDs, one per line. Opt in only models whose provider accepts low, medium, high, xhigh and max. No support is inferred from model names.</span>
+                </div>
               </div>
 
               <div class="toggle-list">
+                <div class="toggle-row">
+                  <div>
+                    <div class="toggle-title">Enable Reasoning Effort Aliases</div>
+                    <div class="toggle-desc">Expose five effort variants for the selected models while preserving their upstream IDs. Client setup and compatibility notes are in Setup Guide.</div>
+                  </div>
+                  <label class="switch">
+                    <input id="cfg-effort-aliases" type="checkbox" aria-label="Enable Reasoning Effort Aliases" />
+                    <span class="slider"></span>
+                  </label>
+                </div>
                 <div class="toggle-row">
                   <div>
                     <div class="toggle-title">Minimize to System Tray on Close</div>
@@ -425,16 +459,16 @@ function renderShell(): void {
           <section class="view" id="view-ccswitch">
             <div class="page-header">
               <div>
-                <h1 class="page-title">CC Switch &amp; Model Tester</h1>
-                <p class="page-subtitle">One-click Antigravity (agy) provider fields and live upstream model verification</p>
+                <h1 class="page-title">Connections &amp; Tester</h1>
+                <p class="page-subtitle">Connection details, upstream model verification, and optional client integrations</p>
               </div>
             </div>
 
             <div class="card">
               <div class="card-header">
                 <div>
-                  <div class="card-title">CC Switch Quick-Copy Panel (Antigravity / agy)</div>
-                  <div class="card-desc">Copy these exact values when adding a provider in CC Switch</div>
+                  <div class="card-title">Client Connection Details</div>
+                  <div class="card-desc">Connect a Gemini Native client to this local proxy. CC Switch setup is covered in Setup Guide.</div>
                 </div>
               </div>
 
@@ -469,6 +503,21 @@ function renderShell(): void {
             <div class="card">
               <div class="card-header">
                 <div>
+                  <div class="card-title">Optional Integration: CC Switch Effort Aliases</div>
+                  <div class="card-desc" id="effort-status">Disabled — enable for selected models in Settings.</div>
+                </div>
+                <button class="btn btn-primary btn-sm" id="btn-copy-gateway" type="button">Copy Gateway JSON</button>
+              </div>
+              <div class="callout">
+                This JSON contains only opted-in models when aliases are enabled. Merge it into the <code>gateway</code> object of this proxy's provider in CC Switch, then save in Routing or Aggregation mode. Keep other models, credentials and context/output limits (copy the base model's limits to its aliases). Do not configure <code>effortVariants</code> on the alias entries.
+                <br />Prefer the visual form? See Setup Guide for step-by-step instructions without JSON editing. Native Antigravity labels are Low, Medium, High, Extra, Max. Unsupported upstream levels return an error, never a silent downgrade.
+              </div>
+              <pre class="gateway-preview selectable" id="gateway-preview"></pre>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
                   <div class="card-title">Upstream Connection &amp; Model Tester</div>
                   <div class="card-desc">Fetch available upstream models and run an end-to-end latency &amp; translation probe</div>
                 </div>
@@ -479,6 +528,9 @@ function renderShell(): void {
                 <input id="model-search" class="input sans" type="text" placeholder="Filter fetched models or enter a model ID..." />
                 <select id="model-select" class="select" style="max-width: 280px;">
                   <option value="">Select a model...</option>
+                </select>
+                <select id="test-effort" class="select" aria-label="Reasoning effort for model test">
+                  <option value="">Model default</option>
                 </select>
                 <button class="btn btn-emerald" id="btn-test-model" type="button">Test Model</button>
               </div>
@@ -525,6 +577,7 @@ function renderShell(): void {
               </div>
             </div>
           </section>
+          ${setupGuide}
         </main>
       </div>
     </div>
@@ -549,6 +602,7 @@ function setActiveView(view: ViewId): void {
     sec.classList.toggle("active", sec.id === `view-${view}`);
   });
   byId<HTMLSpanElement>("topbar-view-name").textContent = VIEW_META[view].label;
+  if (view === "dashboard" || view === "logs") renderLogs();
   positionNavIndicator(view);
 }
 
@@ -608,6 +662,8 @@ function renderSettingsForm(): void {
   byId<HTMLInputElement>("cfg-proxy-key").value = state.config.proxyApiKey || "";
   byId<HTMLInputElement>("cfg-minimize-tray").checked = Boolean(state.config.minimizeToTray);
   byId<HTMLInputElement>("cfg-auto-start").checked = Boolean(state.config.autoStart);
+  byId<HTMLInputElement>("cfg-effort-aliases").checked = Boolean(state.config.effortAliasesEnabled);
+  byId<HTMLTextAreaElement>("cfg-effort-models").value = (state.config.effortAliasModels ?? []).join("\n");
 }
 
 function renderCCSwitch(): void {
@@ -623,6 +679,25 @@ function renderCCSwitch(): void {
     modelsEl.textContent = "Click Fetch Models below to populate";
     modelsEl.classList.add("text-muted");
   }
+  const aliases = state.ccSwitch.effortAliases ?? [];
+  byId<HTMLDivElement>("effort-status").textContent = aliases.length
+    ? `${aliases.length / 5} opted-in model(s) · low / medium / high / xhigh / max`
+    : "Disabled — enable for selected models in Settings.";
+  byId<HTMLElement>("gateway-preview").textContent = state.ccSwitch.gatewayJson || "Save settings to generate the gateway configuration.";
+  byId<HTMLButtonElement>("btn-copy-gateway").disabled = !state.ccSwitch.gatewayJson;
+  renderTestEffort();
+}
+
+function renderTestEffort(): void {
+  const select = byId<HTMLSelectElement>("test-effort");
+  const previous = select.value;
+  const model = state.selectedModel || byId<HTMLInputElement>("model-search").value.trim();
+  const aliases = (state.ccSwitch.effortAliases ?? []).filter((a) => a.model === model);
+  select.innerHTML = '<option value="">Model default</option>' + aliases.map((a) =>
+    `<option value="${escapeHtml(a.id)}">${escapeHtml(a.label)} (${escapeHtml(a.effort)})</option>`
+  ).join("");
+  if (aliases.some((a) => a.id === previous)) select.value = previous;
+  select.disabled = state.testingModel || aliases.length === 0;
 }
 
 function renderModels(): void {
@@ -665,6 +740,7 @@ function renderModels(): void {
   testBtn.innerHTML = state.testingModel
     ? `<span class="spinner"></span>Testing...`
     : "Test Model";
+  renderTestEffort();
 }
 
 function renderTestResult(): void {
@@ -694,6 +770,7 @@ function renderTestResult(): void {
           <span>Total: <strong>${res.durationMs} ms</strong></span>
         </div>
       </div>
+      ${res.upstreamModel ? `<div class="test-route">Upstream: ${escapeHtml(res.upstreamModel)} · reasoning_effort: ${escapeHtml(res.reasoningEffort || "default")}</div>` : ""}
       <div class="test-snippet selectable">${escapeHtml(snippet)}</div>
     </div>
   `;
@@ -718,6 +795,7 @@ function renderLogs(): void {
   byId<HTMLSpanElement>("nav-log-count").textContent = String(state.logs.length);
   const freshId = state.freshLogId;
 
+  if (state.activeView === "dashboard") {
   const recentTbody = byId<HTMLTableSectionElement>("recent-logs-tbody");
   const recent = state.logs.slice(0, 5);
   if (state.hydrating) {
@@ -734,7 +812,7 @@ function renderLogs(): void {
         <tr class="${log.id === freshId ? "row-fresh" : ""}">
           <td class="mono text-secondary">${escapeHtml(formatTimestamp(log.timestamp))}</td>
           <td><span class="badge ${endpointBadgeClass(log.endpoint)}">${escapeHtml(log.endpoint || "-")}</span></td>
-          <td class="mono">${escapeHtml(log.model || "-")}</td>
+          <td class="mono" title="${escapeHtml(log.model || "")}">${escapeHtml(log.upstreamModel || log.model || "-")}${log.reasoningEffort ? `<div class="text-secondary">effort: ${escapeHtml(log.reasoningEffort)}</div>` : ""}</td>
           <td><span class="badge ${statusBadgeClass(log.statusCode)}">${log.statusCode || "-"}</span></td>
           <td class="mono">${log.ttftMs} ms</td>
           <td class="mono">${log.durationMs} ms</td>
@@ -745,10 +823,12 @@ function renderLogs(): void {
       .join("");
   }
 
+  }
+  if (state.activeView !== "logs") return;
   const q = state.logFilter.trim().toLowerCase();
   const filtered = q
     ? state.logs.filter((l) => {
-        const hay = `${l.model} ${l.endpoint} ${l.statusCode} ${l.error ?? ""}`.toLowerCase();
+        const hay = `${l.model} ${l.upstreamModel ?? ""} ${l.reasoningEffort ?? ""} ${l.endpoint} ${l.statusCode} ${l.error ?? ""}`.toLowerCase();
         return hay.includes(q);
       })
     : state.logs;
@@ -773,7 +853,7 @@ function renderLogs(): void {
         <tr class="${log.id === freshId ? "row-fresh" : ""}">
           <td class="mono text-secondary">${escapeHtml(formatTimestamp(log.timestamp))}</td>
           <td><span class="badge ${endpointBadgeClass(log.endpoint)}">${escapeHtml(log.endpoint || "-")}</span></td>
-          <td class="mono">${escapeHtml(log.model || "-")}</td>
+          <td class="mono" title="${escapeHtml(log.model || "")}">${escapeHtml(log.upstreamModel || log.model || "-")}${log.reasoningEffort ? `<div class="text-secondary">effort: ${escapeHtml(log.reasoningEffort)}</div>` : ""}</td>
           <td><span class="badge ${statusBadgeClass(log.statusCode)}">${log.statusCode || "-"}</span></td>
           <td class="mono">${log.ttftMs}</td>
           <td class="mono">${log.durationMs}</td>
@@ -851,6 +931,8 @@ async function handleSaveConfig(event?: Event): Promise<void> {
     proxyApiKey: byId<HTMLInputElement>("cfg-proxy-key").value.trim(),
     minimizeToTray: byId<HTMLInputElement>("cfg-minimize-tray").checked,
     autoStart: byId<HTMLInputElement>("cfg-auto-start").checked,
+    effortAliasesEnabled: byId<HTMLInputElement>("cfg-effort-aliases").checked,
+    effortAliasModels: byId<HTMLTextAreaElement>("cfg-effort-models").value.split(/\r?\n/).map((m) => m.trim()).filter(Boolean),
   };
 
   state.savingConfig = true;
@@ -899,7 +981,7 @@ async function handleFetchModels(): Promise<void> {
 async function handleTestModel(): Promise<void> {
   if (state.testingModel) return;
   const searchVal = byId<HTMLInputElement>("model-search").value.trim();
-  const model = state.selectedModel || searchVal;
+  const model = byId<HTMLSelectElement>("test-effort").value || state.selectedModel || searchVal;
   if (!model) {
     showToast("Select or enter a model ID to test.", "error");
     return;
@@ -973,6 +1055,9 @@ function bindEvents(): void {
     } else if (key === "4") {
       e.preventDefault();
       setActiveView("logs");
+    } else if (key === "5") {
+      e.preventDefault();
+      setActiveView("guide");
     } else if (key === "s" && state.activeView === "settings") {
       e.preventDefault();
       void handleSaveConfig();
@@ -1037,6 +1122,13 @@ function bindEvents(): void {
     showToast(ok ? `Copied ${models.length} model ID(s)` : "Copy failed", ok ? "success" : "error");
   });
 
+  const copyGatewayBtn = byId<HTMLButtonElement>("btn-copy-gateway");
+  copyGatewayBtn.addEventListener("click", async () => {
+    const ok = await copyToClipboard(state.ccSwitch.gatewayJson);
+    if (ok) flashCopied(copyGatewayBtn);
+    showToast(ok ? "Gateway JSON copied. Merge it into this provider in CC Switch." : "Copy failed", ok ? "success" : "error");
+  });
+
   // Model Tester
   byId<HTMLButtonElement>("btn-fetch-models").addEventListener("click", () => void handleFetchModels());
   byId<HTMLButtonElement>("btn-test-model").addEventListener("click", () => void handleTestModel());
@@ -1096,7 +1188,7 @@ async function bootstrap(): Promise<void> {
     if (!entry) return;
     state.freshLogId = entry.id;
     state.logs = [entry, ...state.logs.filter((x) => x.id !== entry.id)].slice(0, MAX_LOGS);
-    renderLogs();
+    scheduleLogRender();
   });
 
   try {

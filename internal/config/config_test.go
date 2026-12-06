@@ -27,12 +27,14 @@ func TestSaveAndLoadRoundTrip(t *testing.T) {
 	cfgPath := filepath.Join(tmpDir, "nested", "config.json")
 
 	in := Config{
-		Port:            " 9001 ",
-		UpstreamBaseURL: " https://example.com/v1/// ",
-		OpenAIAPIKey:    " sk-test-123 ",
-		ProxyAPIKey:     " my-proxy-key ",
-		AutoStart:       true,
-		MinimizeToTray:  false,
+		Port:                 " 9001 ",
+		UpstreamBaseURL:      " https://example.com/v1/// ",
+		OpenAIAPIKey:         " sk-test-123 ",
+		ProxyAPIKey:          " my-proxy-key ",
+		AutoStart:            true,
+		MinimizeToTray:       false,
+		EffortAliasesEnabled: true,
+		EffortAliasModels:    []string{" gpt-6.1-sol ", "", "gpt-6.1-sol", "vendor/private"},
 	}
 
 	if err := SaveToPath(cfgPath, in); err != nil {
@@ -61,6 +63,21 @@ func TestSaveAndLoadRoundTrip(t *testing.T) {
 	}
 	if got.MinimizeToTray {
 		t.Fatalf("expected MinimizeToTray false")
+	}
+	if !got.EffortAliasesEnabled || len(got.EffortAliasModels) != 2 || got.EffortAliasModels[0] != "gpt-6.1-sol" {
+		t.Fatalf("alias settings not normalized/persisted: %+v", got)
+	}
+}
+
+func TestInvalidAliasSettings(t *testing.T) {
+	for _, cfg := range []Config{
+		{EffortAliasesEnabled: true},
+		{EffortAliasModels: []string{"x-ccs-effort-max"}},
+		{EffortAliasModels: []string{"models/gpt-6.1-sol"}},
+	} {
+		if err := SaveToPath(filepath.Join(t.TempDir(), "config.json"), cfg); err == nil {
+			t.Fatalf("invalid settings accepted: %+v", cfg)
+		}
 	}
 }
 

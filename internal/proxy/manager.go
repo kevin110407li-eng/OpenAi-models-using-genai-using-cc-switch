@@ -19,12 +19,14 @@ import (
 
 // TestResult holds the result of an end-to-end model connectivity and latency test.
 type TestResult struct {
-	OK         bool   `json:"ok"`
-	Model      string `json:"model"`
-	Reply      string `json:"reply"`
-	TTFTMs     int64  `json:"ttftMs"`
-	DurationMs int64  `json:"durationMs"`
-	Error      string `json:"error,omitempty"`
+	OK              bool   `json:"ok"`
+	Model           string `json:"model"`
+	Reply           string `json:"reply"`
+	TTFTMs          int64  `json:"ttftMs"`
+	DurationMs      int64  `json:"durationMs"`
+	Error           string `json:"error,omitempty"`
+	UpstreamModel   string `json:"upstreamModel,omitempty"`
+	ReasoningEffort string `json:"reasoningEffort,omitempty"`
 }
 
 // Manager controls the lifecycle of the local HTTP proxy server, hot-reloads
@@ -227,7 +229,7 @@ func (m *Manager) FetchModels(ctx context.Context) ([]string, error) {
 
 // TestModel runs a small streaming chat completion through the GenAI<->OpenAI translator
 // against the configured upstream to verify key validity and measure real TTFT & duration.
-func (m *Manager) TestModel(ctx context.Context, model string) (TestResult, error) {
+func (m *Manager) TestModel(ctx context.Context, model string) (result TestResult, resultErr error) {
 	model = strings.TrimSpace(model)
 	if model == "" {
 		return TestResult{OK: false, Error: "model name is required"}, nil
@@ -253,17 +255,17 @@ func (m *Manager) TestModel(ctx context.Context, model string) (TestResult, erro
 		},
 	}
 
-	oaiPayload, err := TranslateRequest(model, genaiReq)
+	oaiReq, err := buildConfiguredRequest(cfg, model, genaiReq)
 	if err != nil {
 		return TestResult{OK: false, Model: model, DurationMs: time.Since(start).Milliseconds(), Error: err.Error()}, nil
 	}
-	var oaiReq OpenAIRequest
-	if err := json.Unmarshal(oaiPayload, &oaiReq); err != nil {
-		return TestResult{OK: false, Model: model, DurationMs: time.Since(start).Milliseconds(), Error: err.Error()}, nil
-	}
+	defer func() {
+		result.UpstreamModel = oaiReq.Model
+		result.ReasoningEffort = oaiReq.ReasoningEffort
+	}()
 	oaiReq.Stream = true
 	oaiReq.StreamOptions = &OpenAIStreamOptions{IncludeUsage: true}
-	oaiPayload, err = json.Marshal(&oaiReq)
+	oaiPayload, err := json.Marshal(oaiReq)
 	if err != nil {
 		return TestResult{OK: false, Model: model, DurationMs: time.Since(start).Milliseconds(), Error: err.Error()}, nil
 	}

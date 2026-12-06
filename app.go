@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"strings"
@@ -34,10 +35,12 @@ var defaultCCSwitchModels = []string{
 // CCSwitchInfo provides ready-to-copy fields for adding this proxy to CC Switch
 // under Antigravity (agy) as a Gemini Native (genai) provider.
 type CCSwitchInfo struct {
-	Protocol string   `json:"protocol"`
-	BaseURL  string   `json:"baseUrl"`
-	APIKey   string   `json:"apiKey"`
-	Models   []string `json:"models"`
+	Protocol      string              `json:"protocol"`
+	BaseURL       string              `json:"baseUrl"`
+	APIKey        string              `json:"apiKey"`
+	Models        []string            `json:"models"`
+	EffortAliases []proxy.EffortAlias `json:"effortAliases"`
+	GatewayJSON   string              `json:"gatewayJson"`
 }
 
 // App is the Wails-bound desktop application controller.
@@ -278,11 +281,48 @@ func (a *App) GetCCSwitchInfo() CCSwitchInfo {
 		copy(models, defaultCCSwitchModels)
 	}
 
+	aliases := proxy.EffortAliases(cfg)
+	// Publish all five as ordinary gateway model entries, not effortVariants:
+	// CC Switch deliberately filters GenAI effortVariants to three levels.
+	gatewayModels := models
+	if cfg.EffortAliasesEnabled {
+		gatewayModels = cfg.EffortAliasModels
+		for _, model := range cfg.EffortAliasModels {
+			found := false
+			for _, existing := range models {
+				found = found || existing == model
+			}
+			if !found {
+				models = append(models, model)
+			}
+		}
+	}
+	published := proxy.PublishedModels(gatewayModels, cfg)
+	ids := make([]string, 0, len(published))
+	options := make(map[string]any)
+	for _, model := range published {
+		id := strings.TrimPrefix(model.Name, "models/")
+		ids = append(ids, id)
+		options[id] = map[string]string{"displayName": model.DisplayName}
+	}
+	defaultModel := ""
+	if len(ids) > 0 {
+		defaultModel = ids[0]
+	}
+	if len(aliases) > 0 {
+		defaultModel = aliases[1].ID // Medium, not an unintended default Ultra.
+	}
+	gateway, _ := json.MarshalIndent(map[string]any{
+		"wireProtocol": "genai", "models": ids, "defaultModel": defaultModel,
+		"modelOptions": options,
+	}, "", "  ")
 	return CCSwitchInfo{
-		Protocol: ccSwitchProtocol,
-		BaseURL:  "http://" + listenAddr,
-		APIKey:   apiKey,
-		Models:   models,
+		Protocol:      ccSwitchProtocol,
+		BaseURL:       "http://" + listenAddr,
+		APIKey:        apiKey,
+		Models:        models,
+		EffortAliases: aliases,
+		GatewayJSON:   string(gateway),
 	}
 }
 

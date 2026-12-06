@@ -193,19 +193,11 @@ func (p *ProxyServer) handleListModels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	type genaiModel struct {
-		Name                       string   `json:"name"`
-		DisplayName                string   `json:"displayName"`
-		SupportedGenerationMethods []string `json:"supportedGenerationMethods"`
-	}
-	models := make([]genaiModel, 0, len(oaiModels.Data))
+	ids := make([]string, 0, len(oaiModels.Data))
 	for _, m := range oaiModels.Data {
-		models = append(models, genaiModel{
-			Name:                       "models/" + m.ID,
-			DisplayName:                m.ID,
-			SupportedGenerationMethods: []string{"generateContent", "streamGenerateContent"},
-		})
+		ids = append(ids, m.ID)
 	}
+	models := PublishedModels(ids, p.cfg)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
@@ -248,14 +240,17 @@ func (p *ProxyServer) handleModelsRoute(w http.ResponseWriter, r *http.Request) 
 	}
 
 	model = strings.TrimPrefix(model, "models/")
+	var upstreamModel, reasoningEffort string
 
 	recordErr := func(status int, errMsg string) {
 		p.metrics.Record(RequestLog{
-			Endpoint:   endpoint,
-			Model:      model,
-			StatusCode: status,
-			DurationMs: time.Since(start).Milliseconds(),
-			Error:      errMsg,
+			Endpoint:        endpoint,
+			Model:           model,
+			UpstreamModel:   upstreamModel,
+			ReasoningEffort: reasoningEffort,
+			StatusCode:      status,
+			DurationMs:      time.Since(start).Milliseconds(),
+			Error:           errMsg,
 		})
 	}
 
@@ -285,7 +280,7 @@ func (p *ProxyServer) handleModelsRoute(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	oaiPayload, err := TranslateRequest(model, &genaiReq)
+	oaiReq, err := buildConfiguredRequest(p.cfg, model, &genaiReq)
 	if err != nil {
 		msg := "request translation failed: " + err.Error()
 		writeJSONError(w, http.StatusBadRequest, msg)
@@ -293,21 +288,16 @@ func (p *ProxyServer) handleModelsRoute(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	upstreamModel, reasoningEffort = oaiReq.Model, oaiReq.ReasoningEffort
 	if stream {
-		var oaiReq OpenAIRequest
-		if err := json.Unmarshal(oaiPayload, &oaiReq); err != nil {
-			writeJSONError(w, http.StatusInternalServerError, "failed to prepare streaming request")
-			recordErr(http.StatusInternalServerError, err.Error())
-			return
-		}
 		oaiReq.Stream = true
 		oaiReq.StreamOptions = &OpenAIStreamOptions{IncludeUsage: true}
-		oaiPayload, err = json.Marshal(&oaiReq)
-		if err != nil {
-			writeJSONError(w, http.StatusInternalServerError, "failed to marshal streaming request")
-			recordErr(http.StatusInternalServerError, err.Error())
-			return
-		}
+	}
+	oaiPayload, err := json.Marshal(oaiReq)
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "failed to marshal upstream request")
+		recordErr(http.StatusInternalServerError, err.Error())
+		return
 	}
 
 	if p.cfg.UpstreamBaseURL == "" {
@@ -371,6 +361,8 @@ func (p *ProxyServer) handleModelsRoute(w http.ResponseWriter, r *http.Request) 
 		p.metrics.Record(RequestLog{
 			Endpoint:         endpoint,
 			Model:            model,
+			UpstreamModel:    upstreamModel,
+			ReasoningEffort:  reasoningEffort,
 			StatusCode:       http.StatusOK,
 			TTFTMs:           ttftMs,
 			DurationMs:       time.Since(start).Milliseconds(),
@@ -384,6 +376,8 @@ func (p *ProxyServer) handleModelsRoute(w http.ResponseWriter, r *http.Request) 
 	p.metrics.Record(RequestLog{
 		Endpoint:         endpoint,
 		Model:            model,
+		UpstreamModel:    upstreamModel,
+		ReasoningEffort:  reasoningEffort,
 		StatusCode:       http.StatusOK,
 		TTFTMs:           ttftMs,
 		DurationMs:       time.Since(start).Milliseconds(),

@@ -14,6 +14,8 @@ type RequestLog struct {
 	Timestamp        string `json:"timestamp"`
 	Endpoint         string `json:"endpoint"`
 	Model            string `json:"model"`
+	UpstreamModel    string `json:"upstreamModel,omitempty"`
+	ReasoningEffort  string `json:"reasoningEffort,omitempty"`
 	StatusCode       int    `json:"statusCode"`
 	TTFTMs           int64  `json:"ttftMs"`
 	DurationMs       int64  `json:"durationMs"`

@@ -29,7 +29,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install Wails CLI
-        run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
 
       - name: Install frontend dependencies & build
         working-directory: frontend
@@ -43,10 +43,35 @@ jobs:
       - name: Build Windows executable
         run: wails build
 
+      - name: Package Windows release
+        shell: pwsh
+        run: |
+          $version = (Get-Content wails.json -Raw | ConvertFrom-Json).info.productVersion
+          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -ne "v$version") {
+            throw "Release tag must match wails.json version v$version"
+          }
+          ./scripts/package-windows.ps1 -Version $version
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-bridge-windows-amd64
+          path: |
+            dist/release/v*/*.zip
+            dist/release/v*/api-bridge.exe
+            dist/release/v*/SHA256SUMS.txt
+          if-no-files-found: error
+
       - name: Create GitHub Release
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          if (-not $tag.StartsWith("v")) { $tag = "v1.0.0" }
-          gh release create $tag build/bin/genai-openai-proxy-desktop.exe --title $tag --generate-notes
+          gh release view $tag --json url 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Output "Release already published; keeping its verified assets. CI artifacts are available separately."
+            exit 0
+          }
+          gh release create $tag "dist/release/$tag/api-bridge.exe" "dist/release/$tag/api-bridge-$tag-windows-amd64.zip" "dist/release/$tag/SHA256SUMS.txt" --verify-tag --title "API Bridge $tag" --notes-file "docs/RELEASE-$tag.md"

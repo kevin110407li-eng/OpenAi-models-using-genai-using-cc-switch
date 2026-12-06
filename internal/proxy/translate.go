@@ -6,12 +6,27 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 )
 
 // TranslateRequest converts a Gemini Native GenerateContentRequest into a marshaled
 // OpenAI Chat Completions JSON request body.
 func TranslateRequest(model string, req *GenerateContentRequest) ([]byte, error) {
+	return translateRequest(model, req, "")
+}
+
+func translateRequest(model string, req *GenerateContentRequest, effortOverride string) ([]byte, error) {
+	out, err := buildRequest(model, req, effortOverride)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(out)
+}
+
+// buildRequest keeps the translated request typed until the HTTP boundary, so
+// streaming flags and diagnostics do not require a JSON encode/decode round trip.
+func buildRequest(model string, req *GenerateContentRequest, effortOverride string) (*OpenAIRequest, error) {
 	if req == nil {
 		return nil, errors.New("nil request")
 	}
@@ -207,12 +222,31 @@ func TranslateRequest(model string, req *GenerateContentRequest) ([]byte, error)
 				}
 			}
 		}
-		if gc.ThinkingConfig != nil && isReasoningModel(model) {
-			out.ReasoningEffort = mapThinkingToEffort(gc.ThinkingConfig)
+		if gc.ThinkingConfig != nil && effortOverride == "" {
+			if strings.TrimSpace(gc.ThinkingConfig.ThinkingLevel) != "" {
+				level := strings.ToLower(strings.TrimSpace(gc.ThinkingConfig.ThinkingLevel))
+				switch level {
+				case "extra":
+					level = "xhigh"
+				case "ultra":
+					level = "max"
+				}
+				switch level {
+				case "low", "medium", "high", "xhigh", "max":
+					out.ReasoningEffort = level
+				default:
+					return nil, fmt.Errorf("unsupported thinking level %q", gc.ThinkingConfig.ThinkingLevel)
+				}
+			} else if isReasoningModel(model) {
+				out.ReasoningEffort = mapThinkingToEffort(gc.ThinkingConfig)
+			}
 		}
 	}
+	if effortOverride != "" {
+		out.ReasoningEffort = effortOverride
+	}
 
-	return json.Marshal(out)
+	return &out, nil
 }
 
 // TranslateResponse converts a non-streaming OpenAI Chat Completions JSON response
@@ -620,6 +654,16 @@ func sanitizeSchema(schema map[string]any) map[string]any {
 			}
 		case "anyOf", "oneOf", "allOf":
 			out[k] = sanitizeSlice(v)
+		case "maxItems", "minItems", "maxLength", "minLength", "maxProperties", "minProperties":
+			if s, ok := v.(string); ok {
+				if n, err := strconv.Atoi(strings.TrimSpace(s)); err == nil {
+					out[k] = n
+				} else {
+					out[k] = v
+				}
+			} else {
+				out[k] = v
+			}
 		default:
 			out[k] = v
 		}

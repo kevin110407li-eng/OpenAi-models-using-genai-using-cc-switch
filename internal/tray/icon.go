@@ -6,7 +6,7 @@ import (
 )
 
 // trayIconICO returns a valid 32x32 32-bit BGRA Windows .ico payload featuring
-// an emerald rounded-square badge with a crisp white right-pointing arrow.
+// a neutral dark badge with two opposing protocol-routing arrows.
 func trayIconICO() []byte {
 	const (
 		width        = 32
@@ -22,9 +22,10 @@ func trayIconICO() []byte {
 	)
 
 	type rgba struct{ r, g, b, a uint8 }
-	bg := rgba{16, 185, 129, 255}     // Emerald 500
-	border := rgba{5, 150, 105, 255}  // Emerald 600
-	fg := rgba{255, 255, 255, 255}    // White arrow
+	bg := rgba{23, 37, 54, 255}
+	border := rgba{23, 37, 54, 255}
+	forward := rgba{98, 204, 230, 255}
+	backward := rgba{164, 183, 255, 255}
 
 	pixels := make([]rgba, width*height)
 
@@ -42,20 +43,18 @@ func trayIconICO() []byte {
 		}
 	}
 
-	// Arrow shaft: y in [14..17], x in [7..20]
-	for y := 14; y <= 17; y++ {
-		for x := 7; x <= 20; x++ {
-			pixels[y*width+x] = fg
+	for x := 8; x <= 24; x++ {
+		for d := -1; d <= 1; d++ {
+			pixels[(11+d)*width+x] = forward
+			pixels[(21+d)*width+x] = backward
 		}
 	}
-	// Arrowhead: tip at x=25, y=15..16
-	for dx := 0; dx <= 7; dx++ {
-		x := 18 + dx
-		spread := 7 - dx
-		for y := 15 - spread; y <= 16+spread; y++ {
-			if y >= 7 && y <= 24 {
-				pixels[y*width+x] = fg
-			}
+	for d := 0; d <= 5; d++ {
+		for thickness := -1; thickness <= 1; thickness++ {
+			pixels[(11-d+thickness)*width+24-d] = forward
+			pixels[(11+d+thickness)*width+24-d] = forward
+			pixels[(21-d+thickness)*width+8+d] = backward
+			pixels[(21+d+thickness)*width+8+d] = backward
 		}
 	}
 
@@ -70,8 +69,8 @@ func trayIconICO() []byte {
 	// ICONDIRENTRY (16 bytes)
 	buf.WriteByte(byte(width))
 	buf.WriteByte(byte(height))
-	buf.WriteByte(0) // ColorCount
-	buf.WriteByte(0) // Reserved
+	buf.WriteByte(0)                                                // ColorCount
+	buf.WriteByte(0)                                                // Reserved
 	_ = binary.Write(&buf, binary.LittleEndian, uint16(1))          // Planes
 	_ = binary.Write(&buf, binary.LittleEndian, uint16(32))         // BitCount
 	_ = binary.Write(&buf, binary.LittleEndian, uint32(imageBytes)) // BytesInRes

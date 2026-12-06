@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"proxy-configuration-translation/internal/config"
+	"proxy-configuration-translation/internal/proxy"
 )
 
 func TestAppLifecycleAndCCSwitchInfo(t *testing.T) {
@@ -99,5 +100,36 @@ func TestAppLifecycleAndCCSwitchInfo(t *testing.T) {
 	}
 	if stats.Running {
 		t.Fatalf("expected proxy to be stopped")
+	}
+}
+
+func TestCCSwitchFiveEffortGatewayExport(t *testing.T) {
+	app := NewApp()
+	app.cfg.EffortAliasesEnabled = true
+	app.cfg.EffortAliasModels = []string{"gpt-6.1-sol"}
+	app.cachedModels = []string{"gpt-6.1-sol", "unrelated-model"}
+	info := app.GetCCSwitchInfo()
+	if len(info.EffortAliases) != 5 {
+		t.Fatalf("missing aliases: %+v", info)
+	}
+	var gateway struct {
+		WireProtocol string                    `json:"wireProtocol"`
+		Models       []string                  `json:"models"`
+		DefaultModel string                    `json:"defaultModel"`
+		ModelOptions map[string]map[string]any `json:"modelOptions"`
+	}
+	if err := json.Unmarshal([]byte(info.GatewayJSON), &gateway); err != nil {
+		t.Fatal(err)
+	}
+	if len(gateway.Models) != 5 || gateway.WireProtocol != "genai" || gateway.DefaultModel != "gpt-6.1-sol"+proxy.EffortAliasMarker+"medium" {
+		t.Fatalf("invalid grouped gateway: %+v", gateway)
+	}
+	for i, alias := range info.EffortAliases {
+		if gateway.Models[i] != alias.ID || gateway.ModelOptions[alias.ID]["displayName"] != alias.DisplayName {
+			t.Fatalf("missing grouped display name: %+v", gateway)
+		}
+		if _, exists := gateway.ModelOptions[alias.ID]["effortVariants"]; exists {
+			t.Fatal("CC Switch would clamp effortVariants; do not export them")
+		}
 	}
 }

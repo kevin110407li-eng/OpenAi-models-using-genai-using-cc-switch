@@ -419,3 +419,25 @@ func TestSSETranslator_ChunksAndFlush(t *testing.T) {
 		t.Fatalf("unexpected flushed functionCall: %+v", rf)
 	}
 }
+
+func TestSanitizeSchemaNumericStrings(t *testing.T) {
+	in := map[string]any{
+		"type": "OBJECT",
+		"properties": map[string]any{
+			"steps": map[string]any{
+				"type":     "ARRAY",
+				"maxItems": "12",
+				"minItems": "1",
+			},
+		},
+	}
+	out := sanitizeSchema(in)
+	props := out["properties"].(map[string]any)
+	steps := props["steps"].(map[string]any)
+	if v, ok := steps["maxItems"].(int); !ok || v != 12 {
+		t.Fatalf("expected maxItems to be int 12, got %T (%v)", steps["maxItems"], steps["maxItems"])
+	}
+	if v, ok := steps["minItems"].(int); !ok || v != 1 {
+		t.Fatalf("expected minItems to be int 1, got %T (%v)", steps["minItems"], steps["minItems"])
+	}
+}

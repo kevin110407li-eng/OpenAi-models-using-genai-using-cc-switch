@@ -1185,6 +1185,43 @@ tbody tr.row-fresh {
 }
 
 /* Model Tester */
+.guide-content { line-height: 1.75; color: var(--text-secondary); }
+.guide-content h2 { margin: 24px 0 8px; color: var(--text-primary); font-size: 17px; }
+.guide-content h2:first-child { margin-top: 0; }
+.guide-content p { margin: 10px 0; }
+.guide-content ol, .guide-content ul { padding-left: 24px; }
+.guide-content li { margin: 8px 0; }
+.guide-content details { margin: 16px 0; padding: 16px; border: 1px solid var(--border-hairline); border-radius: var(--radius-md); }
+.guide-content summary { cursor: pointer; font-weight: 600; color: var(--text-primary); }
+.guide-content code { overflow-wrap: anywhere; }
+
+.gateway-preview {
+  max-height: 260px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#cfg-effort-models {
+  min-height: 84px;
+  resize: vertical;
+}
+
+.test-route {
+  margin-bottom: 9px;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 .tester-controls {
   display: flex;
   align-items: center;

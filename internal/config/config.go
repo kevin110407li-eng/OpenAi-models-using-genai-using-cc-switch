@@ -18,12 +18,14 @@ const (
 
 // Config holds the persisted proxy and desktop application settings.
 type Config struct {
-	Port            string `json:"port"`
-	UpstreamBaseURL string `json:"upstreamBaseUrl"`
-	OpenAIAPIKey    string `json:"openaiApiKey"`
-	ProxyAPIKey     string `json:"proxyApiKey"`
-	AutoStart       bool   `json:"autoStart"`
-	MinimizeToTray  bool   `json:"minimizeToTray"`
+	Port                 string   `json:"port"`
+	UpstreamBaseURL      string   `json:"upstreamBaseUrl"`
+	OpenAIAPIKey         string   `json:"openaiApiKey"`
+	ProxyAPIKey          string   `json:"proxyApiKey"`
+	AutoStart            bool     `json:"autoStart"`
+	MinimizeToTray       bool     `json:"minimizeToTray"`
+	EffortAliasesEnabled bool     `json:"effortAliasesEnabled"`
+	EffortAliasModels    []string `json:"effortAliasModels"`
 }
 
 // DefaultConfig returns the default proxy configuration.
@@ -44,7 +46,30 @@ func Normalize(cfg Config) Config {
 	cfg.UpstreamBaseURL = strings.TrimRight(strings.TrimSpace(cfg.UpstreamBaseURL), "/")
 	cfg.OpenAIAPIKey = strings.TrimSpace(cfg.OpenAIAPIKey)
 	cfg.ProxyAPIKey = strings.TrimSpace(cfg.ProxyAPIKey)
+	models := make([]string, 0, len(cfg.EffortAliasModels))
+	seen := make(map[string]bool)
+	for _, model := range cfg.EffortAliasModels {
+		model = strings.TrimSpace(model)
+		if model != "" && !seen[model] {
+			models = append(models, model)
+			seen[model] = true
+		}
+	}
+	cfg.EffortAliasModels = models
 	return cfg
+}
+
+// Validate checks opt-in alias configuration without guessing provider capabilities.
+func Validate(cfg Config) error {
+	if cfg.EffortAliasesEnabled && len(cfg.EffortAliasModels) == 0 {
+		return errors.New("add at least one upstream model before enabling effort aliases")
+	}
+	for _, model := range cfg.EffortAliasModels {
+		if strings.Contains(model, "-ccs-effort-") || strings.HasPrefix(model, "models/") {
+			return errors.New("effort aliases require original upstream model IDs, not alias IDs or models/ paths")
+		}
+	}
+	return nil
 }
 
 // ConfigPath returns the path to the JSON config file:
@@ -154,6 +179,9 @@ func Save(cfg Config) error {
 // creating parent directories as needed.
 func SaveToPath(path string, cfg Config) error {
 	cfg = Normalize(cfg)
+	if err := Validate(cfg); err != nil {
+		return err
+	}
 
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {

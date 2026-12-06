@@ -5,6 +5,8 @@ export interface Config {
   proxyApiKey: string;
   autoStart: boolean;
   minimizeToTray: boolean;
+  effortAliasesEnabled: boolean;
+  effortAliasModels: string[];
 }
 
 export interface Stats {
@@ -27,6 +29,8 @@ export interface RequestLog {
   promptTokens: number;
   completionTokens: number;
   error?: string;
+  upstreamModel?: string;
+  reasoningEffort?: string;
 }
 
 export interface TestResult {
@@ -36,6 +40,16 @@ export interface TestResult {
   ttftMs: number;
   durationMs: number;
   error?: string;
+  upstreamModel?: string;
+  reasoningEffort?: string;
+}
+
+export interface EffortAlias {
+  id: string;
+  model: string;
+  effort: string;
+  label: string;
+  displayName: string;
 }
 
 export interface CCSwitchInfo {
@@ -43,6 +57,8 @@ export interface CCSwitchInfo {
   baseUrl: string;
   apiKey: string;
   models: string[];
+  effortAliases: EffortAlias[];
+  gatewayJson: string;
 }
 
-export type ViewId = "dashboard" | "settings" | "ccswitch" | "logs";
+export type ViewId = "dashboard" | "settings" | "ccswitch" | "logs" | "guide";
