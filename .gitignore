@@ -1,0 +1,23 @@
+# Binaries and build outputs
+*.exe
+*.dll
+*.so
+*.dylib
+build/bin/
+dist/
+
+# Frontend dependencies & build
+frontend/node_modules/
+frontend/dist/
+frontend/wailsjs/
+
+# Environment & local config
+.env
+.env.local
+config.json
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
