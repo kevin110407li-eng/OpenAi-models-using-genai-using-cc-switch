@@ -1,5 +1,9 @@
 # GenAI OpenAI Bridge
 
+Windows desktop proxy connecting Gemini Native clients to OpenAI-compatible models.
+
+**[Download the latest Windows release](https://github.com/kevin110407li-eng/genai-openai-bridge/releases/latest)** · [Quick start](docs/QUICKSTART.md) · [Release notes](docs/RELEASE-v1.1.1.md)
+
 The desktop app includes an offline **Setup Guide** for configuration, client connections, model testing, troubleshooting, and optional CC Switch effort aliases. Existing configuration locations and proxy behavior are unchanged. Desktop, sidebar, and tray branding use a neutral two-way routing icon; regenerate desktop assets with `go run ./scripts/icon`.
 
 Request preparation keeps the translated request in memory until its final JSON encoding, avoiding an extra encode/decode cycle for streaming. Log updates are combined per animation frame and only rebuild the visible log table. To measure request preparation locally, run `go test ./internal/proxy -run '^$' -bench BenchmarkPrepareStreamingRequest -benchmem`. These measurements exclude network latency and model generation time.
@@ -12,7 +16,7 @@ A lightweight Windows desktop application (Go + Wails v2) that translates Google
 - **Low-Latency Streaming:** Persistent HTTP/2 + Keep-Alive connection pool with pass-through SSE flushing (`http.Flusher`).
 - **Provider-Agnostic:** Works with any OpenAI-compatible upstream (OpenAI, OpenRouter, DeepSeek, Groq, Ollama, LiteLLM, etc.)—no hardcoded provider defaults.
 - **Hot-Reloadable Settings:** Edit upstream URL, API keys, and listen port in the GUI and apply changes without restarting the app.
-- **CC Switch & Model Tester:** One-click copy for CC Switch (`Gemini Native / genai`) fields, upstream `/models` discovery, and live TTFT latency testing.
+- **Connections & Model Tester:** Client connection details, upstream `/models` discovery, and live TTFT latency testing; optional CC Switch integration.
 - **Live Request Log:** In-memory 200-entry ring buffer showing endpoint, model, status, TTFT, duration, and token counts.
 - **Opt-in Antigravity Effort Aliases:** Five grouped choices for explicitly configured models, preserving the original upstream model ID and sending `low`, `medium`, `high`, `xhigh`, or `max` without downgrading.
 - **Windows System Tray & Auto-Start:** Minimize to tray on close and optional "Start with Windows" (`HKCU\...\Run`).
