@@ -1,4 +1,4 @@
-# API Bridge
+# GenAI OpenAI Bridge
 
 The desktop app includes an offline **Setup Guide** for configuration, client connections, model testing, troubleshooting, and optional CC Switch effort aliases. Existing configuration locations and proxy behavior are unchanged. Desktop, sidebar, and tray branding use a neutral two-way routing icon; regenerate desktop assets with `go run ./scripts/icon`.
 
@@ -38,7 +38,7 @@ wails dev
 # Run tests
 go test ./...
 
-# Build standalone Windows executable (output: build/bin/api-bridge.exe)
+# Build standalone Windows executable (output: build/bin/genai-openai-bridge.exe)
 wails build
 
 # Package a release ZIP, guides, and SHA-256 checksums under dist/release/

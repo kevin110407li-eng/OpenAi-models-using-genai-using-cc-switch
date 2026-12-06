@@ -55,10 +55,10 @@ jobs:
       - name: Upload release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: api-bridge-windows-amd64
+          name: genai-openai-bridge-windows-amd64
           path: |
             dist/release/v*/*.zip
-            dist/release/v*/api-bridge.exe
+            dist/release/v*/genai-openai-bridge.exe
             dist/release/v*/SHA256SUMS.txt
           if-no-files-found: error
 
@@ -74,4 +74,4 @@ jobs:
             Write-Output "Release already published; keeping its verified assets. CI artifacts are available separately."
             exit 0
           }
-          gh release create $tag "dist/release/$tag/api-bridge.exe" "dist/release/$tag/api-bridge-$tag-windows-amd64.zip" "dist/release/$tag/SHA256SUMS.txt" --verify-tag --title "API Bridge $tag" --notes-file "docs/RELEASE-$tag.md"
+          gh release create $tag "dist/release/$tag/genai-openai-bridge.exe" "dist/release/$tag/genai-openai-bridge-$tag-windows-amd64.zip" "dist/release/$tag/SHA256SUMS.txt" --verify-tag --title "GenAI OpenAI Bridge $tag" --notes-file "docs/RELEASE-$tag.md"

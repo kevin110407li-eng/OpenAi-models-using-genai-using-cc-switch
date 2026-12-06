@@ -1,10 +1,10 @@
-# API Bridge: Windows Quick Start
+# GenAI OpenAI Bridge: Windows Quick Start
 
 ## Launch
 
-1. Extract the ZIP to a permanent folder.
+1. Extract the ZIP to a permanent folder. The executable is named `genai-openai-bridge.exe`.
 2. Quit any older copy using its system-tray **Quit** menu. Closing its window may only minimize it.
-3. Run `api-bridge.exe`. The app requires the Microsoft Edge WebView2 Runtime, normally included with Windows 10/11.
+3. Run `genai-openai-bridge.exe`. The app requires the Microsoft Edge WebView2 Runtime, normally included with Windows 10/11.
 4. Open **Setup Guide** in the sidebar for the full offline instructions.
 
 This release is a standalone executable, not an installer. It is not code-signed; Windows may display a publisher warning. Verify the download using the release's SHA-256 checksums.
@@ -34,7 +34,7 @@ Antigravity displays the highest tier as **Max**, not Ultra. Unsupported effort 
 In PowerShell:
 
 ```powershell
-Get-FileHash .\api-bridge-v1.1.0-windows-amd64.zip -Algorithm SHA256
+Get-FileHash .\genai-openai-bridge-v1.1.1-windows-amd64.zip -Algorithm SHA256
 ```
 
 Compare the result with the matching entry in `SHA256SUMS.txt` from the GitHub release. These checksums detect mismatched or corrupted downloads; they are not a publisher signature.

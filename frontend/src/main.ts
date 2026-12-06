@@ -194,7 +194,7 @@ function renderShell(): void {
             </svg>
           </div>
           <div class="brand-text">
-            <div class="brand-title">API Bridge</div>
+            <div class="brand-title">GenAI OpenAI Bridge</div>
             <div class="brand-subtitle">Local protocol proxy</div>
           </div>
         </div>
@@ -263,7 +263,7 @@ function renderShell(): void {
       <div class="workspace">
         <header class="topbar">
           <div class="topbar-left">
-            <span class="topbar-crumb-root">API Bridge</span>
+            <span class="topbar-crumb-root">GenAI OpenAI Bridge</span>
             <span class="topbar-crumb-sep">/</span>
             <span class="topbar-crumb-current" id="topbar-view-name">Dashboard</span>
           </div>

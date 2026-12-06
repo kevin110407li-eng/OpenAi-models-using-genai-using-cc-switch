@@ -17,7 +17,7 @@ func main() {
 	app := NewApp()
 
 	err := wails.Run(&options.App{
-		Title:            "API Bridge",
+		Title:            "GenAI OpenAI Bridge",
 		Width:            1080,
 		Height:           720,
 		MinWidth:         920,
