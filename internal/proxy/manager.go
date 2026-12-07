@@ -263,14 +263,12 @@ func (m *Manager) TestModel(ctx context.Context, model string) (result TestResul
 		result.UpstreamModel = oaiReq.Model
 		result.ReasoningEffort = oaiReq.ReasoningEffort
 	}()
-	oaiReq.Stream = true
-	oaiReq.StreamOptions = &OpenAIStreamOptions{IncludeUsage: true}
-	oaiPayload, err := json.Marshal(oaiReq)
+	upstreamPath, oaiPayload, err := generationPayload(cfg.UpstreamAPI, oaiReq, true)
 	if err != nil {
 		return TestResult{OK: false, Model: model, DurationMs: time.Since(start).Milliseconds(), Error: err.Error()}, nil
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.UpstreamBaseURL+"/chat/completions", bytes.NewReader(oaiPayload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.UpstreamBaseURL+upstreamPath, bytes.NewReader(oaiPayload))
 	if err != nil {
 		return TestResult{OK: false, Model: model, DurationMs: time.Since(start).Milliseconds(), Error: err.Error()}, nil
 	}
@@ -309,7 +307,7 @@ func (m *Manager) TestModel(ctx context.Context, model string) (result TestResul
 		if err != nil {
 			return TestResult{OK: false, Model: model, DurationMs: time.Since(start).Milliseconds(), Error: err.Error()}, nil
 		}
-		genaiBody, err := TranslateResponse(body)
+		genaiBody, _, _, err := translateGenerationResponse(cfg.UpstreamAPI, body)
 		if err != nil {
 			return TestResult{OK: false, Model: model, DurationMs: time.Since(start).Milliseconds(), Error: err.Error()}, nil
 		}
@@ -332,7 +330,7 @@ func (m *Manager) TestModel(ctx context.Context, model string) (result TestResul
 		}, nil
 	}
 
-	translator := NewSSETranslator()
+	translator := newGenerationStream(cfg.UpstreamAPI)
 	reader := bufio.NewReaderSize(resp.Body, 32*1024)
 	var reply strings.Builder
 	var thought strings.Builder
@@ -349,6 +347,9 @@ func (m *Manager) TestModel(ctx context.Context, model string) (result TestResul
 					break
 				}
 				events, tErr := translator.TranslateChunk(payload)
+				if tErr != nil && cfg.UpstreamAPI == config.APIResponses {
+					return TestResult{Model: model, TTFTMs: ttftMs, DurationMs: time.Since(start).Milliseconds(), Error: tErr.Error()}, nil
+				}
 				if tErr == nil {
 					for _, ev := range events {
 						if !firstTokenSeen {
@@ -383,6 +384,9 @@ func (m *Manager) TestModel(ctx context.Context, model string) (result TestResul
 		}
 	}
 
+	if err := checkGenerationStreamEnd(translator); err != nil {
+		return TestResult{Model: model, TTFTMs: ttftMs, DurationMs: time.Since(start).Milliseconds(), Error: err.Error()}, nil
+	}
 	text := strings.TrimSpace(reply.String())
 	if text == "" {
 		text = strings.TrimSpace(thought.String())

@@ -11,15 +11,18 @@ import (
 )
 
 const (
-	DefaultPort    = "8318"
-	appDirName     = "genai-openai-proxy"
-	configFileName = "config.json"
+	APIChatCompletions = "chat_completions"
+	APIResponses       = "responses"
+	DefaultPort        = "8318"
+	appDirName         = "genai-openai-proxy"
+	configFileName     = "config.json"
 )
 
 // Config holds the persisted proxy and desktop application settings.
 type Config struct {
 	Port                        string   `json:"port"`
 	UpstreamBaseURL             string   `json:"upstreamBaseUrl"`
+	UpstreamAPI                 string   `json:"upstreamApi"`
 	OpenAIAPIKey                string   `json:"openaiApiKey"`
 	ProxyAPIKey                 string   `json:"proxyApiKey"`
 	AutoStart                   bool     `json:"autoStart"`
@@ -33,6 +36,7 @@ type Config struct {
 func DefaultConfig() Config {
 	return Config{
 		Port:           DefaultPort,
+		UpstreamAPI:    APIChatCompletions,
 		AutoStart:      false,
 		MinimizeToTray: true,
 	}
@@ -45,6 +49,9 @@ func Normalize(cfg Config) Config {
 		cfg.Port = DefaultPort
 	}
 	cfg.UpstreamBaseURL = strings.TrimRight(strings.TrimSpace(cfg.UpstreamBaseURL), "/")
+	if cfg.UpstreamAPI == "" {
+		cfg.UpstreamAPI = APIChatCompletions
+	}
 	cfg.OpenAIAPIKey = strings.TrimSpace(cfg.OpenAIAPIKey)
 	cfg.ProxyAPIKey = strings.TrimSpace(cfg.ProxyAPIKey)
 	models := make([]string, 0, len(cfg.EffortAliasModels))
@@ -62,6 +69,9 @@ func Normalize(cfg Config) Config {
 
 // Validate checks opt-in alias configuration without guessing provider capabilities.
 func Validate(cfg Config) error {
+	if cfg.UpstreamAPI != "" && cfg.UpstreamAPI != APIChatCompletions && cfg.UpstreamAPI != APIResponses {
+		return errors.New("select Chat Completions or OpenAI Responses as the upstream API")
+	}
 	if cfg.EffortAliasesEnabled && len(cfg.EffortAliasModels) == 0 {
 		return errors.New("add at least one upstream model before enabling effort aliases")
 	}

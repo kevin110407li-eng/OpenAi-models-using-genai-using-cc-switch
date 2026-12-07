@@ -1,6 +1,7 @@
 export interface Config {
   port: string;
   upstreamBaseUrl: string;
+  upstreamApi: "chat_completions" | "responses";
   openaiApiKey: string;
   proxyApiKey: string;
   autoStart: boolean;

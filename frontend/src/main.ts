@@ -46,6 +46,7 @@ const state: AppState = {
   config: {
     port: "8318",
     upstreamBaseUrl: "",
+    upstreamApi: "chat_completions",
     openaiApiKey: "",
     proxyApiKey: "",
     autoStart: false,
@@ -371,7 +372,14 @@ function renderShell(): void {
                 <div class="field full">
                   <label for="cfg-upstream">Upstream Base URL</label>
                   <input id="cfg-upstream" class="input" type="text" placeholder="https://api.openai.com/v1" required />
-                  <span class="field-hint">Any OpenAI-compatible base URL (e.g. https://api.openai.com/v1 or http://127.0.0.1:11434/v1)</span>
+                  <span class="field-hint">Include the API prefix, such as https://api.openai.com/v1</span>
+                </div>
+                <div class="field">
+                  <label for="cfg-upstream-api">Upstream API</label>
+                  <select id="cfg-upstream-api" class="input">
+                    <option value="chat_completions">OpenAI Compatible (Chat Completions)</option>
+                    <option value="responses">OpenAI Responses</option>
+                  </select>
                 </div>
 
                 <div class="field full">
@@ -679,6 +687,7 @@ function renderStatus(): void {
 
 function renderSettingsForm(): void {
   byId<HTMLInputElement>("cfg-upstream").value = state.config.upstreamBaseUrl || "";
+  byId<HTMLSelectElement>("cfg-upstream-api").value = state.config.upstreamApi || "chat_completions";
   byId<HTMLInputElement>("cfg-openai-key").value = state.config.openaiApiKey || "";
   byId<HTMLInputElement>("cfg-port").value = state.config.port || "8318";
   byId<HTMLInputElement>("cfg-proxy-key").value = state.config.proxyApiKey || "";
@@ -982,6 +991,7 @@ async function handleSaveConfig(event?: Event): Promise<void> {
   const nextCfg: Config = {
     port,
     upstreamBaseUrl,
+    upstreamApi: byId<HTMLSelectElement>("cfg-upstream-api").value === "responses" ? "responses" : "chat_completions",
     openaiApiKey: byId<HTMLInputElement>("cfg-openai-key").value.trim(),
     proxyApiKey: byId<HTMLInputElement>("cfg-proxy-key").value.trim(),
     minimizeToTray: byId<HTMLInputElement>("cfg-minimize-tray").checked,

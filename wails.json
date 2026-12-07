@@ -8,7 +8,7 @@
   "frontend:dev:serverUrl": "auto",
   "info": {
     "productName": "GenAI OpenAI Bridge",
-    "productVersion": "1.1.2",
+    "productVersion": "1.1.3",
     "copyright": "Copyright © 2026",
     "comments": "GenAI OpenAI Bridge: connect Gemini Native clients to OpenAI-compatible providers"
   }

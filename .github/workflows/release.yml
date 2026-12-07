@@ -41,6 +41,8 @@ jobs:
         run: go test ./...
 
       - name: Build Windows executable
+        env:
+          GOFLAGS: -trimpath
         run: wails build
 
       - name: Package Windows release

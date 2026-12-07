@@ -7,11 +7,11 @@ export const setupGuide = `
     </div></div>
     <div class="card guide-content">
       <h2>What this app does</h2>
-      <p>A local API bridge: clients send Gemini Native requests to this app, which translates them into OpenAI-compatible Chat Completions requests for your upstream provider. Responses, streaming, and tool calls are translated back.</p>
+      <p>The bridge translates Gemini Native requests to Chat Completions or OpenAI Responses and translates the provider's replies back to Gemini Native.</p>
       <p>It is not an OpenAI-compatible server for incoming requests, and it does not add capabilities your upstream model lacks. You can use any compatible client; CC Switch is optional.</p>
       <h2>1. Configure the upstream</h2>
       <ol>
-        <li>Open <strong>Settings</strong>. Enter your provider's OpenAI-compatible base URL, including its API prefix (for example, <code>https://api.example.com/v1</code>), not the full <code>/chat/completions</code> endpoint.</li>
+        <li>Open <strong>Settings</strong> and enter your provider's base URL with its API prefix, such as <code>https://api.example.com/v1</code>. Under <strong>Upstream API</strong>, choose <strong>OpenAI Compatible (Chat Completions)</strong> for <code>/chat/completions</code> or <strong>OpenAI Responses</strong> for <code>/responses</code>. The bridge appends the endpoint to the base URL.</li>
         <li>Enter the upstream API key if the provider requires one. It is sent only to the upstream provider.</li>
         <li>Choose a free local port (default <code>8318</code>). Optionally set a separate <strong>Proxy API Key</strong> to authenticate clients.</li>
         <li>Choose <strong>Save &amp; Hot-Reload</strong>, then start the proxy from <strong>Dashboard</strong> if it is stopped.</li>

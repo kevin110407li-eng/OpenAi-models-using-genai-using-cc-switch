@@ -306,14 +306,14 @@ func (p *ProxyServer) handleModelsRoute(w http.ResponseWriter, r *http.Request) 
 	}
 
 	upstreamModel, reasoningEffort = oaiReq.Model, oaiReq.ReasoningEffort
-	if stream {
-		oaiReq.Stream = true
-		oaiReq.StreamOptions = &OpenAIStreamOptions{IncludeUsage: true}
-	}
-	oaiPayload, err := json.Marshal(oaiReq)
+	upstreamPath, oaiPayload, err := generationPayload(p.cfg.UpstreamAPI, oaiReq, stream)
 	if err != nil {
-		writeJSONError(w, http.StatusInternalServerError, "failed to marshal upstream request")
-		recordErr(http.StatusInternalServerError, err.Error())
+		status, message := http.StatusInternalServerError, "failed to marshal upstream request"
+		if errors.Is(err, errResponsesStopSequences) {
+			status, message = http.StatusBadRequest, err.Error()
+		}
+		writeJSONError(w, status, message)
+		recordErr(status, err.Error())
 		return
 	}
 
@@ -323,7 +323,7 @@ func (p *ProxyServer) handleModelsRoute(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	upReq, err := http.NewRequestWithContext(r.Context(), http.MethodPost, p.cfg.UpstreamBaseURL+"/chat/completions", bytes.NewReader(oaiPayload))
+	upReq, err := http.NewRequestWithContext(r.Context(), http.MethodPost, p.cfg.UpstreamBaseURL+upstreamPath, bytes.NewReader(oaiPayload))
 	if err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "failed to build upstream request")
 		recordErr(http.StatusInternalServerError, err.Error())
@@ -373,7 +373,7 @@ func (p *ProxyServer) handleModelsRoute(w http.ResponseWriter, r *http.Request) 
 			recordErr(http.StatusBadGateway, err.Error())
 			return
 		}
-		genaiBody, promptTok, compTok, err := translateResponseWithUsage(upBody)
+		genaiBody, promptTok, compTok, err := translateGenerationResponse(p.cfg.UpstreamAPI, upBody)
 		if err != nil {
 			msg := "response translation failed: " + err.Error()
 			writeJSONError(w, http.StatusBadGateway, msg)
@@ -426,7 +426,7 @@ func (p *ProxyServer) streamSSE(w http.ResponseWriter, body io.Reader, start tim
 		flusher.Flush()
 	}
 
-	translator := NewSSETranslator()
+	translator := newGenerationStream(p.cfg.UpstreamAPI)
 	reader := bufio.NewReaderSize(body, 32*1024)
 	doneSeen := false
 	firstTokenSeen := false
@@ -452,6 +452,10 @@ func (p *ProxyServer) streamSSE(w http.ResponseWriter, body io.Reader, start tim
 					break
 				}
 				events, tErr := translator.TranslateChunk(payload)
+				if tErr != nil && p.cfg.UpstreamAPI == config.APIResponses {
+					streamErr = tErr.Error()
+					break
+				}
 				if tErr == nil && len(events) > 0 {
 					if !firstTokenSeen {
 						firstTokenSeen = true
@@ -471,6 +475,21 @@ func (p *ProxyServer) streamSSE(w http.ResponseWriter, body io.Reader, start tim
 				streamErr = err.Error()
 			}
 			break
+		}
+	}
+
+	if streamErr == "" {
+		if err := checkGenerationStreamEnd(translator); err != nil {
+			streamErr = err.Error()
+		}
+	}
+	if streamErr != "" && p.cfg.UpstreamAPI == config.APIResponses {
+		payload, _ := json.Marshal(map[string]any{"error": map[string]any{
+			"code": http.StatusBadGateway, "status": "UNAVAILABLE", "message": "upstream OpenAI Responses stream failed",
+		}})
+		writeSSEEvent(w, payload)
+		if canFlush {
+			flusher.Flush()
 		}
 	}
 

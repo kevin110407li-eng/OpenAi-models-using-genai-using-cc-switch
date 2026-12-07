@@ -12,6 +12,7 @@ This release is a standalone executable, not an installer. It is not code-signed
 ## Configure
 
 - In **Settings**, enter your OpenAI-compatible upstream base URL, such as `https://api.example.com/v1`, and your provider API key.
+- Under **Upstream API**, choose **OpenAI Compatible (Chat Completions)** or **OpenAI Responses** based on the endpoint your provider supports.
 - Keep port `8318` unless it is already used. Optionally set a separate local Proxy API Key.
 - Save settings and start the proxy from Dashboard if needed.
 - Configure your Gemini Native / genai client to use `http://127.0.0.1:8318` and the local proxy key, if set.
@@ -34,7 +35,7 @@ Antigravity displays the highest tier as **Max**, not Ultra. Unsupported effort 
 In PowerShell:
 
 ```powershell
-Get-FileHash .\genai-openai-bridge-v1.1.1-windows-amd64.zip -Algorithm SHA256
+Get-FileHash .\genai-openai-bridge-v1.1.3-windows-amd64.zip -Algorithm SHA256
 ```
 
 Compare the result with the matching entry in `SHA256SUMS.txt` from the GitHub release. These checksums detect mismatched or corrupted downloads; they are not a publisher signature.
