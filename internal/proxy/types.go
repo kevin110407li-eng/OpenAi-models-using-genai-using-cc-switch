@@ -37,9 +37,14 @@ type FunctionCall struct {
 }
 
 type FunctionResponse struct {
-	ID       string         `json:"id,omitempty"`
-	Name     string         `json:"name"`
-	Response map[string]any `json:"response,omitempty"`
+	ID       string                 `json:"id,omitempty"`
+	Name     string                 `json:"name"`
+	Response map[string]any         `json:"response,omitempty"`
+	Parts    []FunctionResponsePart `json:"parts,omitempty"`
+}
+
+type FunctionResponsePart struct {
+	InlineData *InlineData `json:"inlineData,omitempty"`
 }
 
 type Tool struct {

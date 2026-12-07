@@ -264,6 +264,41 @@ func TestTranslateRequest_DeterministicToolCallIDRoundTrip(t *testing.T) {
 	}
 }
 
+func TestTranslateRequest_FunctionResponseInlineImage(t *testing.T) {
+	var req GenerateContentRequest
+	if err := json.Unmarshal([]byte(`{"contents":[
+		{"role":"model","parts":[{"functionCall":{"id":"first","name":"read_file"}},
+			{"functionCall":{"id":"second","name":"read_file"}}]},
+		{"role":"user","parts":[{"functionResponse":{"id":"first","name":"read_file",
+			"response":{"filename":"test.png"},"parts":[{"inlineData":{"mimeType":"image/png","data":"aGVsbG8="}}]}},
+			{"functionResponse":{"id":"second","name":"read_file","response":{"text":"done"}}}]}
+	]}`), &req); err != nil {
+		t.Fatal(err)
+	}
+	got, err := buildRequest("gpt-6.1-sol", &req, "low")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Messages) != 4 {
+		t.Fatalf("expected an assistant message, two tool replies and an image message, got %d messages", len(got.Messages))
+	}
+	for i, id := range []string{"first", "second"} {
+		msg := got.Messages[i+1]
+		if msg.Role != "tool" || msg.ToolCallID != id {
+			t.Fatalf("expected tool reply for %q, got %+v", id, msg)
+		}
+	}
+	if got.Messages[1].Content != `{"filename":"test.png"}` {
+		t.Fatalf("unexpected tool response content: %v", got.Messages[1].Content)
+	}
+	msg := got.Messages[3]
+	parts, ok := msg.Content.([]OpenAIContentPart)
+	if msg.Role != "user" || !ok || len(parts) != 1 || parts[0].Type != "image_url" ||
+		parts[0].ImageURL == nil || parts[0].ImageURL.URL != "data:image/png;base64,aGVsbG8=" {
+		t.Fatalf("expected PNG in a user message after the tool responses, got %+v", msg)
+	}
+}
+
 func TestTranslateResponse_NonStreaming(t *testing.T) {
 	oai := OpenAIResponse{
 		ID:    "chatcmpl-123",

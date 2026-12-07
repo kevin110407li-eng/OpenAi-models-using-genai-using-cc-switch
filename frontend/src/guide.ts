@@ -44,6 +44,15 @@ export const setupGuide = `
         <p>The same original model is sent upstream for every alias. Unsupported levels return an error; the app never silently retries at a lower effort. Disabling aliases requires removing stale alias selections in the client. This feature does not change client extensions or their settings.</p>
         <p>The Connections page also offers a gateway JSON export for clients that allow configuration editing. Using the CC Switch form above does not require editing JSON.</p>
       </details>
+      <h2>One-click Antigravity image input</h2>
+      <p><strong>Configure Image Input</strong> uses your existing CC Switch connection to enable direct PNG attachments for GPT effort aliases in your regular Antigravity profile.</p>
+      <ol>
+        <li>In the bridge's <strong>Settings</strong>, save your upstream URL and API key, enable <strong>Reasoning Effort Aliases</strong> for your GPT models, and make sure the bridge is running.</li>
+        <li>In <strong>CC Switch → Antigravity</strong>, add the bridge as a <strong>Gemini Native (genai)</strong> provider, select its aliases as described above, and include the provider in <strong>Aggregation</strong> mode. If Antigravity is using Google account mode, switch it to the CC Switch gateway first. You can return to Google account mode later.</li>
+        <li>In the bridge, open <strong>Connections → Antigravity Image Input</strong>. The status check runs when you open the page. If it reports that an update is needed, click <strong>Configure Image Input</strong>, then restart Antigravity using your usual shortcut.</li>
+      </ol>
+      <p>The button backs up the regular Antigravity configuration and writes the current mixed-provider model list with image input enabled for the GPT aliases. If the button is disabled and the status says image input is configured, setup is complete.</p>
+      <p>To recover automatically after CC Switch rewrites the list, enable <strong>Automatically Restore Antigravity Image Input</strong> in bridge Settings and save. The bridge checks every 30 seconds while running, including in the tray, and backs up the profile before each repair. Google account mode is skipped. Restart Antigravity if a repair happens while it is open.</p>
       <h2>Troubleshooting &amp; safety</h2>
       <ul>
         <li><strong>Port already in use:</strong> quit the other proxy from its tray menu or choose another port and update the client's address.</li>

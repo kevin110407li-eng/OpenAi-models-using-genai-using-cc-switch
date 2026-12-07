@@ -1,4 +1,4 @@
-import type { CCSwitchInfo, Config, RequestLog, Stats, TestResult } from "./types";
+import type { AntigravityImageStatus, CCSwitchInfo, Config, RequestLog, Stats, TestResult } from "./types";
 
 interface WailsAppBindings {
   GetStatus(): Promise<Stats>;
@@ -12,6 +12,8 @@ interface WailsAppBindings {
   GetLogs(): Promise<RequestLog[]>;
   ClearLogs(): Promise<void>;
   GetCCSwitchInfo(): Promise<CCSwitchInfo>;
+  CheckAntigravityImages(): Promise<AntigravityImageStatus>;
+  ConfigureAntigravityImages(): Promise<AntigravityImageStatus>;
 }
 
 interface WailsRuntime {
@@ -55,6 +57,8 @@ export const api = {
   getLogs: (): Promise<RequestLog[]> => getApp().GetLogs(),
   clearLogs: (): Promise<void> => getApp().ClearLogs(),
   getCCSwitchInfo: (): Promise<CCSwitchInfo> => getApp().GetCCSwitchInfo(),
+  checkAntigravityImages: (): Promise<AntigravityImageStatus> => getApp().CheckAntigravityImages(),
+  configureAntigravityImages: (): Promise<AntigravityImageStatus> => getApp().ConfigureAntigravityImages(),
 };
 
 export function onWailsEvent<T>(eventName: string, handler: (payload: T) => void): () => void {

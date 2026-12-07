@@ -1,7 +1,7 @@
 import "./style.css";
 import { setupGuide } from "./guide";
 import { api, copyToClipboard, formatError, isWailsEnv, onWailsEvent } from "./api";
-import type { CCSwitchInfo, Config, RequestLog, Stats, TestResult, ViewId } from "./types";
+import type { AntigravityImageStatus, CCSwitchInfo, Config, RequestLog, Stats, TestResult, ViewId } from "./types";
 
 const MAX_LOGS = 200;
 
@@ -52,6 +52,7 @@ const state: AppState = {
     minimizeToTray: true,
     effortAliasesEnabled: false,
     effortAliasModels: [],
+    autoRepairAntigravityImages: false,
   },
   ccSwitch: {
     protocol: "Gemini Native (genai)",
@@ -188,11 +189,7 @@ function renderShell(): void {
     <div class="app-shell">
       <aside class="sidebar">
         <div class="brand">
-          <div class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4" />
-            </svg>
-          </div>
+          <img class="brand-mark" src="./icon.png" width="32" height="32" alt="" />
           <div class="brand-text">
             <div class="brand-title">GenAI OpenAI Bridge</div>
             <div class="brand-subtitle">Local protocol proxy</div>
@@ -421,6 +418,16 @@ function renderShell(): void {
                 </div>
                 <div class="toggle-row">
                   <div>
+                    <div class="toggle-title">Automatically Restore Antigravity Image Input</div>
+                    <div class="toggle-desc">While the bridge is running, back up and repair GPT image settings if CC Switch rewrites your regular profile. Applies to the local GenAI gateway.</div>
+                  </div>
+                  <label class="switch">
+                    <input id="cfg-auto-repair-vision" type="checkbox" aria-label="Automatically Restore Antigravity Image Input" />
+                    <span class="slider"></span>
+                  </label>
+                </div>
+                <div class="toggle-row">
+                  <div>
                     <div class="toggle-title">Minimize to System Tray on Close</div>
                     <div class="toggle-desc">Keep the proxy running silently in the Windows tray when closing the window</div>
                   </div>
@@ -498,6 +505,20 @@ function renderShell(): void {
               <div class="callout">
                 <strong>Aggregation Mode:</strong> Adding this proxy under <strong>Gemini Native (genai)</strong> lets Antigravity (<code>agy</code>) mix any OpenAI-compatible provider's models alongside native Gemini models inside a single <code>genai</code> model picker, with pass-through SSE streaming and tool-call / thinking translation.
               </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Antigravity Image Input</div>
+                  <div class="card-desc">Check GPT effort aliases in your regular Antigravity profile.</div>
+                </div>
+              </div>
+              <div class="tester-controls">
+                <button class="btn btn-sm" id="btn-check-vision" type="button" disabled>Check Status</button>
+                <button class="btn btn-primary btn-sm" id="btn-configure-vision" type="button" disabled>Configure Image Input</button>
+              </div>
+              <div class="callout" id="vision-status" role="status">Open this page in the desktop app to check your configuration.</div>
             </div>
 
             <div class="card">
@@ -603,6 +624,7 @@ function setActiveView(view: ViewId): void {
   });
   byId<HTMLSpanElement>("topbar-view-name").textContent = VIEW_META[view].label;
   if (view === "dashboard" || view === "logs") renderLogs();
+  if (view === "ccswitch" && isWailsEnv()) void checkAntigravityImages();
   positionNavIndicator(view);
 }
 
@@ -663,6 +685,7 @@ function renderSettingsForm(): void {
   byId<HTMLInputElement>("cfg-minimize-tray").checked = Boolean(state.config.minimizeToTray);
   byId<HTMLInputElement>("cfg-auto-start").checked = Boolean(state.config.autoStart);
   byId<HTMLInputElement>("cfg-effort-aliases").checked = Boolean(state.config.effortAliasesEnabled);
+  byId<HTMLInputElement>("cfg-auto-repair-vision").checked = Boolean(state.config.autoRepairAntigravityImages);
   byId<HTMLTextAreaElement>("cfg-effort-models").value = (state.config.effortAliasModels ?? []).join("\n");
 }
 
@@ -686,6 +709,32 @@ function renderCCSwitch(): void {
   byId<HTMLElement>("gateway-preview").textContent = state.ccSwitch.gatewayJson || "Save settings to generate the gateway configuration.";
   byId<HTMLButtonElement>("btn-copy-gateway").disabled = !state.ccSwitch.gatewayJson;
   renderTestEffort();
+}
+
+async function checkAntigravityImages(apply = false): Promise<void> {
+  const check = byId<HTMLButtonElement>("btn-check-vision");
+  const configure = byId<HTMLButtonElement>("btn-configure-vision");
+  if (check.dataset.busy) return;
+  const status = byId<HTMLElement>("vision-status");
+  check.dataset.busy = "true";
+  check.disabled = configure.disabled = true;
+  status.textContent = apply ? "Updating Antigravity configuration…" : "Checking Antigravity configuration…";
+  try {
+    const result = await (apply ? api.configureAntigravityImages() : api.checkAntigravityImages());
+    if (result.applied) {
+      status.textContent = `Image input configured for ${result.aliasCount} GPT aliases. Restart Antigravity to load the new settings. Backup: ${result.backupPath}`;
+    } else if (result.ready) {
+      status.textContent = `Image input is configured for ${result.aliasCount} GPT aliases across ${result.modelCount} models.`;
+    } else {
+      status.textContent = `The profile needs an update. Configure Image Input will back up the profile and use the current ${result.modelCount}-model catalog with image input enabled for ${result.aliasCount} GPT aliases.`;
+    }
+    configure.disabled = result.ready;
+  } catch (err) {
+    status.textContent = formatError(err);
+  } finally {
+    delete check.dataset.busy;
+    check.disabled = false;
+  }
 }
 
 function renderTestEffort(): void {
@@ -791,6 +840,12 @@ function emptyTableRow(colspan: number, message: string): string {
   `;
 }
 
+function renderImageCounts(log: RequestLog): string {
+  const images = log.images;
+  if (!images) return "";
+  return `<div class="text-secondary">Images: ${images.inline} inline, ${images.tool} tool, ${images.forwarded} forwarded</div>`;
+}
+
 function renderLogs(): void {
   byId<HTMLSpanElement>("nav-log-count").textContent = String(state.logs.length);
   const freshId = state.freshLogId;
@@ -812,7 +867,7 @@ function renderLogs(): void {
         <tr class="${log.id === freshId ? "row-fresh" : ""}">
           <td class="mono text-secondary">${escapeHtml(formatTimestamp(log.timestamp))}</td>
           <td><span class="badge ${endpointBadgeClass(log.endpoint)}">${escapeHtml(log.endpoint || "-")}</span></td>
-          <td class="mono" title="${escapeHtml(log.model || "")}">${escapeHtml(log.upstreamModel || log.model || "-")}${log.reasoningEffort ? `<div class="text-secondary">effort: ${escapeHtml(log.reasoningEffort)}</div>` : ""}</td>
+          <td class="mono" title="${escapeHtml(log.model || "")}">${escapeHtml(log.upstreamModel || log.model || "-")}${log.reasoningEffort ? `<div class="text-secondary">effort: ${escapeHtml(log.reasoningEffort)}</div>` : ""}${renderImageCounts(log)}</td>
           <td><span class="badge ${statusBadgeClass(log.statusCode)}">${log.statusCode || "-"}</span></td>
           <td class="mono">${log.ttftMs} ms</td>
           <td class="mono">${log.durationMs} ms</td>
@@ -853,7 +908,7 @@ function renderLogs(): void {
         <tr class="${log.id === freshId ? "row-fresh" : ""}">
           <td class="mono text-secondary">${escapeHtml(formatTimestamp(log.timestamp))}</td>
           <td><span class="badge ${endpointBadgeClass(log.endpoint)}">${escapeHtml(log.endpoint || "-")}</span></td>
-          <td class="mono" title="${escapeHtml(log.model || "")}">${escapeHtml(log.upstreamModel || log.model || "-")}${log.reasoningEffort ? `<div class="text-secondary">effort: ${escapeHtml(log.reasoningEffort)}</div>` : ""}</td>
+          <td class="mono" title="${escapeHtml(log.model || "")}">${escapeHtml(log.upstreamModel || log.model || "-")}${log.reasoningEffort ? `<div class="text-secondary">effort: ${escapeHtml(log.reasoningEffort)}</div>` : ""}${renderImageCounts(log)}</td>
           <td><span class="badge ${statusBadgeClass(log.statusCode)}">${log.statusCode || "-"}</span></td>
           <td class="mono">${log.ttftMs}</td>
           <td class="mono">${log.durationMs}</td>
@@ -930,6 +985,7 @@ async function handleSaveConfig(event?: Event): Promise<void> {
     openaiApiKey: byId<HTMLInputElement>("cfg-openai-key").value.trim(),
     proxyApiKey: byId<HTMLInputElement>("cfg-proxy-key").value.trim(),
     minimizeToTray: byId<HTMLInputElement>("cfg-minimize-tray").checked,
+    autoRepairAntigravityImages: byId<HTMLInputElement>("cfg-auto-repair-vision").checked,
     autoStart: byId<HTMLInputElement>("cfg-auto-start").checked,
     effortAliasesEnabled: byId<HTMLInputElement>("cfg-effort-aliases").checked,
     effortAliasModels: byId<HTMLTextAreaElement>("cfg-effort-models").value.split(/\r?\n/).map((m) => m.trim()).filter(Boolean),
@@ -1130,6 +1186,9 @@ function bindEvents(): void {
   });
 
   // Model Tester
+  byId<HTMLButtonElement>("btn-check-vision").disabled = !isWailsEnv();
+  byId<HTMLButtonElement>("btn-check-vision").addEventListener("click", () => void checkAntigravityImages());
+  byId<HTMLButtonElement>("btn-configure-vision").addEventListener("click", () => void checkAntigravityImages(true));
   byId<HTMLButtonElement>("btn-fetch-models").addEventListener("click", () => void handleFetchModels());
   byId<HTMLButtonElement>("btn-test-model").addEventListener("click", () => void handleTestModel());
 
@@ -1189,6 +1248,12 @@ async function bootstrap(): Promise<void> {
     state.freshLogId = entry.id;
     state.logs = [entry, ...state.logs.filter((x) => x.id !== entry.id)].slice(0, MAX_LOGS);
     scheduleLogRender();
+  });
+
+  onWailsEvent<AntigravityImageStatus>("antigravity:images-repaired", (result) => {
+    if (!result?.applied) return;
+    showToast("Antigravity image input restored. Restart Antigravity to load the updated settings.", "success");
+    if (state.activeView === "ccswitch") void checkAntigravityImages();
   });
 
   try {

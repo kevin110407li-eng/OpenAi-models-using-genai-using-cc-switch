@@ -7,6 +7,7 @@ export interface Config {
   minimizeToTray: boolean;
   effortAliasesEnabled: boolean;
   effortAliasModels: string[];
+  autoRepairAntigravityImages: boolean;
 }
 
 export interface Stats {
@@ -19,6 +20,7 @@ export interface Stats {
 }
 
 export interface RequestLog {
+  images?: { inline: number; tool: number; forwarded: number };
   id: number;
   timestamp: string;
   endpoint: string;
@@ -62,3 +64,10 @@ export interface CCSwitchInfo {
 }
 
 export type ViewId = "dashboard" | "settings" | "ccswitch" | "logs" | "guide";
+export interface AntigravityImageStatus {
+  modelCount: number;
+  aliasCount: number;
+  ready: boolean;
+  applied: boolean;
+  backupPath?: string;
+}

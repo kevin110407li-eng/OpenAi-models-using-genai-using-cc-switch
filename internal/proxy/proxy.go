@@ -241,6 +241,7 @@ func (p *ProxyServer) handleModelsRoute(w http.ResponseWriter, r *http.Request) 
 
 	model = strings.TrimPrefix(model, "models/")
 	var upstreamModel, reasoningEffort string
+	var images *RequestImages
 
 	recordErr := func(status int, errMsg string) {
 		p.metrics.Record(RequestLog{
@@ -251,6 +252,7 @@ func (p *ProxyServer) handleModelsRoute(w http.ResponseWriter, r *http.Request) 
 			StatusCode:      status,
 			DurationMs:      time.Since(start).Milliseconds(),
 			Error:           errMsg,
+			Images:          images,
 		})
 	}
 
@@ -278,6 +280,21 @@ func (p *ProxyServer) handleModelsRoute(w http.ResponseWriter, r *http.Request) 
 		writeJSONError(w, http.StatusBadRequest, msg)
 		recordErr(http.StatusBadRequest, msg)
 		return
+	}
+	images = &RequestImages{}
+	for _, content := range genaiReq.Contents {
+		for _, part := range content.Parts {
+			if part.InlineData != nil && strings.HasPrefix(part.InlineData.MimeType, "image/") {
+				images.Inline++
+			}
+			if part.FunctionResponse != nil {
+				for _, attachment := range part.FunctionResponse.Parts {
+					if attachment.InlineData != nil && strings.HasPrefix(attachment.InlineData.MimeType, "image/") {
+						images.Tool++
+					}
+				}
+			}
+		}
 	}
 
 	oaiReq, err := buildConfiguredRequest(p.cfg, model, &genaiReq)
@@ -322,6 +339,14 @@ func (p *ProxyServer) handleModelsRoute(w http.ResponseWriter, r *http.Request) 
 		upReq.Header.Set("Authorization", "Bearer "+upstreamKey)
 	}
 
+	for _, message := range oaiReq.Messages {
+		parts, _ := message.Content.([]OpenAIContentPart)
+		for _, part := range parts {
+			if part.ImageURL != nil && strings.HasPrefix(part.ImageURL.URL, "data:image/") {
+				images.Forwarded++
+			}
+		}
+	}
 	upResp, err := p.client.Do(upReq)
 	if err != nil {
 		msg := "upstream request failed: " + err.Error()
@@ -368,6 +393,7 @@ func (p *ProxyServer) handleModelsRoute(w http.ResponseWriter, r *http.Request) 
 			DurationMs:       time.Since(start).Milliseconds(),
 			PromptTokens:     promptTok,
 			CompletionTokens: compTok,
+			Images:           images,
 		})
 		return
 	}
@@ -384,6 +410,7 @@ func (p *ProxyServer) handleModelsRoute(w http.ResponseWriter, r *http.Request) 
 		PromptTokens:     promptTok,
 		CompletionTokens: compTok,
 		Error:            streamErr,
+		Images:           images,
 	})
 }
 

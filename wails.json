@@ -11,7 +11,7 @@
   },
   "info": {
     "productName": "GenAI OpenAI Bridge",
-    "productVersion": "1.1.1",
+    "productVersion": "1.1.2",
     "copyright": "Copyright © 2026",
     "comments": "GenAI OpenAI Bridge: connect Gemini Native clients to OpenAI-compatible providers"
   }

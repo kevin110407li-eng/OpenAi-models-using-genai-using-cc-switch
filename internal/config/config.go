@@ -18,14 +18,15 @@ const (
 
 // Config holds the persisted proxy and desktop application settings.
 type Config struct {
-	Port                 string   `json:"port"`
-	UpstreamBaseURL      string   `json:"upstreamBaseUrl"`
-	OpenAIAPIKey         string   `json:"openaiApiKey"`
-	ProxyAPIKey          string   `json:"proxyApiKey"`
-	AutoStart            bool     `json:"autoStart"`
-	MinimizeToTray       bool     `json:"minimizeToTray"`
-	EffortAliasesEnabled bool     `json:"effortAliasesEnabled"`
-	EffortAliasModels    []string `json:"effortAliasModels"`
+	Port                        string   `json:"port"`
+	UpstreamBaseURL             string   `json:"upstreamBaseUrl"`
+	OpenAIAPIKey                string   `json:"openaiApiKey"`
+	ProxyAPIKey                 string   `json:"proxyApiKey"`
+	AutoStart                   bool     `json:"autoStart"`
+	MinimizeToTray              bool     `json:"minimizeToTray"`
+	EffortAliasesEnabled        bool     `json:"effortAliasesEnabled"`
+	EffortAliasModels           []string `json:"effortAliasModels"`
+	AutoRepairAntigravityImages bool     `json:"autoRepairAntigravityImages"`
 }
 
 // DefaultConfig returns the default proxy configuration.

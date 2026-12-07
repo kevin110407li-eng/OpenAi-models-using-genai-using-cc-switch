@@ -10,18 +10,26 @@ const maxLogEntries = 200
 
 // RequestLog represents a single proxied request captured in the in-memory ring buffer.
 type RequestLog struct {
-	ID               int64  `json:"id"`
-	Timestamp        string `json:"timestamp"`
-	Endpoint         string `json:"endpoint"`
-	Model            string `json:"model"`
-	UpstreamModel    string `json:"upstreamModel,omitempty"`
-	ReasoningEffort  string `json:"reasoningEffort,omitempty"`
-	StatusCode       int    `json:"statusCode"`
-	TTFTMs           int64  `json:"ttftMs"`
-	DurationMs       int64  `json:"durationMs"`
-	PromptTokens     int    `json:"promptTokens"`
-	CompletionTokens int    `json:"completionTokens"`
-	Error            string `json:"error,omitempty"`
+	ID               int64          `json:"id"`
+	Timestamp        string         `json:"timestamp"`
+	Endpoint         string         `json:"endpoint"`
+	Model            string         `json:"model"`
+	UpstreamModel    string         `json:"upstreamModel,omitempty"`
+	ReasoningEffort  string         `json:"reasoningEffort,omitempty"`
+	StatusCode       int            `json:"statusCode"`
+	TTFTMs           int64          `json:"ttftMs"`
+	DurationMs       int64          `json:"durationMs"`
+	PromptTokens     int            `json:"promptTokens"`
+	CompletionTokens int            `json:"completionTokens"`
+	Error            string         `json:"error,omitempty"`
+	Images           *RequestImages `json:"images,omitempty"`
+}
+
+// RequestImages records only image part counts, without retaining image data.
+type RequestImages struct {
+	Inline    int `json:"inline"`
+	Tool      int `json:"tool"`
+	Forwarded int `json:"forwarded"`
 }
 
 // Stats represents aggregate runtime telemetry for the proxy server.

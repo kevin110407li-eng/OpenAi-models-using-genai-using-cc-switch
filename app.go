@@ -45,12 +45,13 @@ type CCSwitchInfo struct {
 
 // App is the Wails-bound desktop application controller.
 type App struct {
-	mu           sync.RWMutex
-	ctx          context.Context
-	cfg          config.Config
-	manager      *proxy.Manager
-	trayCtrl     *tray.Controller
-	cachedModels []string
+	antigravityMu sync.Mutex
+	mu            sync.RWMutex
+	ctx           context.Context
+	cfg           config.Config
+	manager       *proxy.Manager
+	trayCtrl      *tray.Controller
+	cachedModels  []string
 
 	quitting       atomic.Bool
 	stopStatusCh   chan struct{}
@@ -108,6 +109,7 @@ func (a *App) startup(ctx context.Context) {
 
 	a.emitStatus()
 	go a.statusEmitterLoop()
+	go a.antigravityImageRepairLoop()
 }
 
 func (a *App) beforeClose(ctx context.Context) bool {

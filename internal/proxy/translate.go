@@ -56,6 +56,7 @@ func buildRequest(model string, req *GenerateContentRequest, effortOverride stri
 		hasMedia := false
 		var toolCalls []OpenAIToolCall
 		var toolResponses []OpenAIMessage
+		var toolImages []OpenAIContentPart
 
 		for _, p := range c.Parts {
 			if p.Thought {
@@ -105,6 +106,11 @@ func buildRequest(model string, req *GenerateContentRequest, effortOverride stri
 					Name:       p.FunctionResponse.Name,
 					Content:    respJSON,
 				})
+				for _, part := range p.FunctionResponse.Parts {
+					if part.InlineData != nil && strings.HasPrefix(part.InlineData.MimeType, "image/") && part.InlineData.Data != "" {
+						toolImages = append(toolImages, imageContentPart(part.InlineData))
+					}
+				}
 				continue
 			}
 			if p.InlineData != nil {
@@ -117,16 +123,7 @@ func buildRequest(model string, req *GenerateContentRequest, effortOverride stri
 						})
 					}
 				}
-				mime := p.InlineData.MimeType
-				if mime == "" {
-					mime = "application/octet-stream"
-				}
-				contentParts = append(contentParts, OpenAIContentPart{
-					Type: "image_url",
-					ImageURL: &OpenAIImageURL{
-						URL: "data:" + mime + ";base64," + p.InlineData.Data,
-					},
-				})
+				contentParts = append(contentParts, imageContentPart(p.InlineData))
 				continue
 			}
 			if p.Text != "" {
@@ -143,6 +140,11 @@ func buildRequest(model string, req *GenerateContentRequest, effortOverride stri
 
 		if len(toolResponses) > 0 {
 			messages = append(messages, toolResponses...)
+		}
+		if len(toolImages) > 0 {
+			// Chat Completions accepts image parts in user messages. Keep the
+			// assistant's tool calls and their tool responses contiguous.
+			messages = append(messages, OpenAIMessage{Role: "user", Content: toolImages})
 		}
 
 		if hasMedia || len(textParts) > 0 || len(toolCalls) > 0 {
@@ -513,6 +515,17 @@ func (s *SSETranslator) drainToolCalls() []Part {
 }
 
 // --- Helpers ---
+
+func imageContentPart(data *InlineData) OpenAIContentPart {
+	mime := data.MimeType
+	if mime == "" {
+		mime = "application/octet-stream"
+	}
+	return OpenAIContentPart{
+		Type:     "image_url",
+		ImageURL: &OpenAIImageURL{URL: "data:" + mime + ";base64," + data.Data},
+	}
+}
 
 func joinTextParts(parts []Part) string {
 	if len(parts) == 0 {

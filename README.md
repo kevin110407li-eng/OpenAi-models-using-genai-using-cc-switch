@@ -2,9 +2,9 @@
 
 Windows desktop proxy connecting Gemini Native clients to OpenAI-compatible models.
 
-**[Download the latest Windows release](https://github.com/kevin110407li-eng/genai-openai-bridge/releases/latest)** · [Quick start](docs/QUICKSTART.md) · [Release notes](docs/RELEASE-v1.1.1.md)
+**[Download the latest Windows release](https://github.com/kevin110407li-eng/genai-openai-bridge/releases/latest)** · [Quick start](docs/QUICKSTART.md) · [Release notes](docs/RELEASE-v1.1.2.md)
 
-The desktop app includes an offline **Setup Guide** for configuration, client connections, model testing, troubleshooting, and optional CC Switch effort aliases. Existing configuration locations and proxy behavior are unchanged. Desktop, sidebar, and tray branding use a neutral two-way routing icon; regenerate desktop assets with `go run ./scripts/icon`.
+The desktop app includes an offline **Setup Guide** for configuration, client connections, model testing, troubleshooting, and optional CC Switch effort aliases. Regenerate the desktop, sidebar, and tray icons with `go run ./scripts/icon`.
 
 Request preparation keeps the translated request in memory until its final JSON encoding, avoiding an extra encode/decode cycle for streaming. Log updates are combined per animation frame and only rebuild the visible log table. To measure request preparation locally, run `go test ./internal/proxy -run '^$' -bench BenchmarkPrepareStreamingRequest -benchmem`. These measurements exclude network latency and model generation time.
 
