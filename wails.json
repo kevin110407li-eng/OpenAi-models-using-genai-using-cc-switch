@@ -6,9 +6,6 @@
   "frontend:build": "npm run build",
   "frontend:dev:watcher": "npm run dev",
   "frontend:dev:serverUrl": "auto",
-  "author": {
-    "name": "kevin"
-  },
   "info": {
     "productName": "GenAI OpenAI Bridge",
     "productVersion": "1.1.2",

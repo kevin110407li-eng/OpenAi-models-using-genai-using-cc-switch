@@ -23,7 +23,7 @@ Requires Microsoft Edge WebView2 Runtime. This executable is not code-signed.
 
 Quit the previous app from its tray menu, extract the ZIP to a permanent folder, and launch `genai-openai-bridge.exe`. Existing settings stay in `%APPDATA%\genai-openai-proxy\config.json`. If Start with Windows is enabled, disable and re-enable it in the new app to update the executable path.
 
-Effort aliases remain optional. Antigravity calls the highest grouped tier Max; the upstream must support the requested effort. No changes to Prism or other client extensions are required.
+Effort aliases are optional. Antigravity displays the highest tier as Max. The upstream provider must support the requested effort.
 
 ## Validation
 
